@@ -9,7 +9,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.UUID;
 
 @Entity
 @Table(name = "movimentacao_estoque", indexes =
@@ -43,12 +44,10 @@ public class MovimentacaoEstoque {
     @Column(nullable = false, precision = 15, scale = 3, updatable = false)
     private BigDecimal quantidade;
 
-    @DecimalMin("0.000")
     @Digits(integer = 12, fraction = 3)
     @Column(name = "saldo_anterior", nullable = false, precision = 15, scale = 3, updatable = false)
     private BigDecimal saldoAnterior;
 
-    @DecimalMin("0.000")
     @Digits(integer = 12, fraction = 3)
     @Column(name = "saldo_posterior", nullable = false, precision = 15, scale = 3, updatable = false)
     private BigDecimal saldoPosterior;
@@ -57,11 +56,24 @@ public class MovimentacaoEstoque {
     private String motivo;
 
     @Column(name = "criado_em", nullable = false, updatable = false)
-    private LocalDateTime criadoEm;
+    private Instant criadoEm;
+
+    @Column(name = "ocorrido_em", nullable = false, updatable = false)
+    private Instant ocorridoEm;
+
+    @Column(name = "operacao_id", nullable = false, updatable = false)
+    private UUID operacaoId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, updatable = false)
+    private OrigemMovimentacao origem;
+
+    @Column(name = "venda_id", updatable = false)
+    private UUID vendaId;
 
     @PrePersist
     private void registrarDataCriacao() {
-        criadoEm = LocalDateTime.now();
+        criadoEm = Instant.now();
     }
 
 }

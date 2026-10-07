@@ -2,7 +2,6 @@ package farcic.dev.erp_gestao.estoque.entity;
 
 import farcic.dev.erp_gestao.produto.entity.Produto;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import lombok.*;
 
@@ -28,7 +27,6 @@ public class Estoque {
             foreignKey = @ForeignKey(name = "fk_estoque_produto"))
     private Produto produto;
 
-    @DecimalMin("0.000")
     @Digits(integer = 12, fraction = 3)
     @Column(name = "estoque_atual", nullable = false, precision = 15, scale = 3)
     private BigDecimal estoqueAtual = BigDecimal.ZERO;

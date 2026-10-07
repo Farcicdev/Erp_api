@@ -56,6 +56,17 @@ public class ExceptionsHandler {
         return resposta(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ResponseError> handleStatus(org.springframework.web.server.ResponseStatusException e) {
+        return ResponseEntity.status(e.getStatusCode()).body(new ResponseError(e.getReason(), LocalDateTime.now()));
+    }
+
+    @ExceptionHandler({org.springframework.dao.OptimisticLockingFailureException.class,
+            org.springframework.dao.PessimisticLockingFailureException.class})
+    public ResponseEntity<ResponseError> handleConcorrencia(RuntimeException e) {
+        return resposta(HttpStatus.CONFLICT, "Operação concorrente: tente novamente com a mesma identificação");
+    }
+
     private ResponseEntity<ResponseError> resposta(HttpStatus status, String mensagem) {
         return ResponseEntity.status(status).body(new ResponseError(mensagem, LocalDateTime.now()));
     }

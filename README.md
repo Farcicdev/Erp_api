@@ -25,6 +25,8 @@ Cada loja funciona como um limite de dados para os produtos. O acesso é control
 - Vínculo de usuários a revendas e clientes.
 - Controle de acesso organizacional com Keycloak e Spring Security.
 - Cadastro de produtos por loja.
+- Estoque por produto e loja, com entradas, saídas e histórico.
+- Recebimento de vendas e cancelamentos com proteção contra reenvios.
 - Listagem paginada de produtos.
 - Busca de produtos.
 - Consulta de produto por identificador.
@@ -215,10 +217,14 @@ As rotas protegidas exigem um token válido emitido pelo Keycloak.
 - Adicionar a tela de edição de produtos (a API já permite editar; a tela já permite inativar e reativar).
 - Ampliar a documentação OpenAPI.
 - Adicionar testes automatizados para o frontend.
-- Implementar estoque e movimentações por loja.
+- Criar a tela de estoque para os endpoints de saldo, movimentações e recebimento de vendas.
 - Definir a estratégia de sincronização do futuro PDV local.
 - Automatizar build e testes em CI/CD.
 
 ## Sobre o projeto
 
 Este projeto está em evolução. As funcionalidades descritas como atuais representam o que já foi estruturado no código; os itens de próximos passos fazem parte do planejamento técnico. A proposta é evoluir o ERP de forma incremental, mantendo separação de responsabilidades, validação, testes e isolamento entre organizações.
+
+## Estoque e integração com o futuro PDV
+
+Consulte o [relatório de implementação do estoque](docs/RELATORIO_ESTOQUE.md) para as regras, endpoints, exemplos e limites da integração.
