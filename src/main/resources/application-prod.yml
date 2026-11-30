@@ -9,3 +9,9 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${ERP_ISSUER_URI}
+          audiences: ${ERP_JWT_AUDIENCE:erp-api}
+
+server:
+  error:
+    include-message: never
+    include-stacktrace: never

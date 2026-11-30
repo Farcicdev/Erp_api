@@ -18,6 +18,9 @@ export function Sidebar({ aberto, onFechar, largura }: SidebarProps) {
                     sx={{ '&.active': { bgcolor: 'action.selected' } }}>
                     <ListItemText primary="Dashboard" />
                 </ListItemButton>
+                {(keycloak.hasResourceRole('OWNER', 'erp-api') || keycloak.hasResourceRole('ADMIN_REVENDA', 'erp-api')) && (
+                    <ListItemButton component={NavLink} to="/administracao" onClick={onFechar} sx={{ '&.active': { bgcolor: 'action.selected' } }}><ListItemText primary="Administração" /></ListItemButton>
+                )}
                 {ehAdminCliente && (
                     <>
                         <ListItemButton component={NavLink} to="/lojas" onClick={onFechar}
@@ -28,6 +31,8 @@ export function Sidebar({ aberto, onFechar, largura }: SidebarProps) {
                             sx={{ '&.active': { bgcolor: 'action.selected' } }}>
                             <ListItemText primary="Produtos" />
                         </ListItemButton>
+                        <ListItemButton component={NavLink} to="/estoque" onClick={onFechar} sx={{ '&.active': { bgcolor: 'action.selected' } }}><ListItemText primary="Estoque e preços" /></ListItemButton>
+                        <ListItemButton component={NavLink} to="/vendas" onClick={onFechar} sx={{ '&.active': { bgcolor: 'action.selected' } }}><ListItemText primary="Vendas recebidas" /></ListItemButton>
                     </>
                 )}
             </List>

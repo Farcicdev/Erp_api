@@ -1,0 +1,9 @@
+.git
+.idea
+.env
+.env.*
+.aws
+.codex
+.agents
+target
+erp_frontend

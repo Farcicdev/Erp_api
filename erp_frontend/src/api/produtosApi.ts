@@ -40,8 +40,8 @@ export async function buscarProdutoPorId(lojaId: number, produtoId: number): Pro
 }
 
 export async function alterarProduto(lojaId: number, produtoId: number, dados: ProdutoCadastro): Promise<Produto> {
-    const resposta = await apiClient<Produto>(`/api/lojas/${lojaId}/produtos/${produtoId}/alterar`, {
-        method: 'PATCH', body: JSON.stringify(dados),
+    const resposta = await apiClient<Produto>(`/api/lojas/${lojaId}/produtos/${produtoId}`, {
+        method: 'PUT', body: JSON.stringify(dados),
     })
     if (!resposta || resposta.lojaId !== lojaId || resposta.id !== produtoId) {
         throw new Error('Não foi possível confirmar a alteração. Atualize a listagem antes de tentar novamente.')

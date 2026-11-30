@@ -67,4 +67,20 @@ public class VendaEstoqueService {
     private UUID operacao(UUID vendaId, Long produtoId, String tipo) {
         return UUID.nameUUIDFromBytes((tipo + ":" + vendaId + ":" + produtoId).getBytes(StandardCharsets.UTF_8));
     }
+
+    private final farcic.dev.erp_gestao.user.service.AcessoLojaService acesso;
+
+    @Transactional(readOnly = true)
+    public org.springframework.data.domain.Page<VendaEstoqueResponse> listar(Long lojaId, String sub, Boolean cancelada, org.springframework.data.domain.Pageable page) {
+        acesso.buscarLojaAutorizada(sub, lojaId);
+        return vendas.consultar(lojaId, cancelada, page).map(VendaEstoqueResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public VendaEstoqueResponse consultar(Long lojaId, UUID vendaId, String sub) {
+        acesso.buscarLojaAutorizada(sub, lojaId);
+        return vendas.findByLojaIdAndVendaId(lojaId, vendaId).map(VendaEstoqueResponse::from)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venda não encontrada nesta loja"));
+    }
+
 }

@@ -60,4 +60,16 @@ public class AlterarProdutoService {
             );
         }
     }
+
+    @Transactional
+    public ProdutoResponse substituir(Long lojaId, Long produtoId, String sub,
+            farcic.dev.erp_gestao.produto.dto.request.ProdutoRequest r) {
+        acessoLojaService.buscarLojaAutorizada(sub, lojaId);
+        Produto produto = produtoRepository.findByIdAndLojaIdAndAtivoTrue(produtoId, lojaId)
+            .orElseThrow(() -> new ProdutoInativoException("Produto inativo ou não encontrado nesta loja"));
+        validarAlteracoesUnicas(produto, new AlterarProdutoRequest(r.codigoInterno(), r.descricao(), r.gtin(), r.unidade(), r.ncm(), r.cest()), lojaId);
+        produto.setCodigoInterno(r.codigoInterno()); produto.setDescricao(r.descricao()); produto.setGtin(r.gtin());
+        produto.setUnidade(r.unidade()); produto.setNcm(r.ncm()); produto.setCest(r.cest());
+        return produtoMapper.toResponse(produto);
+    }
 }

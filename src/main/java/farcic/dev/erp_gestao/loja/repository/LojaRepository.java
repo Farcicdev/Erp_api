@@ -27,4 +27,5 @@ public interface LojaRepository extends JpaRepository<Loja, Long> {
             order by l.id
             """)
     List<Loja> buscarLojasAcessiveis(@Param("sub") String keycloakSub);
+    Page<Loja> findAllByCliente_IdAndCliente_Revenda_Id(Long clienteId, Long revendaId, Pageable pageable);
 }

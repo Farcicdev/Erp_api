@@ -29,8 +29,8 @@ public class RevendaController {
 
     @GetMapping
     @ResponseStatus(HttpStatus.OK)
-    public Page<CriarRevendaResponse> listarRevendas(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "10") int size) {
-        Pageable pageable = PageRequest.of(page, size);
+    public Page<CriarRevendaResponse> listarRevendas(@RequestParam(defaultValue = "0") @jakarta.validation.constraints.Min(0) int page, @RequestParam(defaultValue = "10") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(100) int size) {
+        Pageable pageable = PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id"));
         return revendaService.listarRevendas(pageable);
     }
 

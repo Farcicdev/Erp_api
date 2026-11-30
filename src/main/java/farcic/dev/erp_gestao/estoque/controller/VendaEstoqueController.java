@@ -24,4 +24,18 @@ public class VendaEstoqueController {
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CancelamentoEstoqueRequest request) {
         return service.cancelar(lojaId, vendaId, jwt.getSubject(), request);
     }
+
+    @GetMapping
+    public org.springframework.data.domain.Page<VendaEstoqueResponse> listar(@PathVariable Long lojaId, @AuthenticationPrincipal Jwt jwt,
+        @RequestParam(required=false) Boolean cancelada,
+        @RequestParam(defaultValue="0") @jakarta.validation.constraints.Min(0) int page,
+        @RequestParam(defaultValue="20") @jakarta.validation.constraints.Min(1) @jakarta.validation.constraints.Max(100) int size) {
+        return service.listar(lojaId, jwt.getSubject(), cancelada, org.springframework.data.domain.PageRequest.of(page, size,
+            org.springframework.data.domain.Sort.by("recebidoEm", "id").descending()));
+    }
+    @GetMapping("/{vendaId}")
+    public VendaEstoqueResponse consultar(@PathVariable Long lojaId, @PathVariable UUID vendaId, @AuthenticationPrincipal Jwt jwt) {
+        return service.consultar(lojaId, vendaId, jwt.getSubject());
+    }
+
 }

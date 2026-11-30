@@ -94,9 +94,9 @@ Envie primeiro a venda e depois o cancelamento. Se o cancelamento chegar antes d
 
 O registro `VendaEstoque` é o recebimento do efeito de uma venda no estoque. Ainda não é um módulo comercial completo: não contém preços, descontos, pagamentos, caixa ou documentos fiscais. Também não representa emissão fiscal em contingência.
 
-O frontend de estoque, o programa do PDV, o banco local, o catálogo offline e a fila de sincronização continuam como próximas etapas. O usuário registrado na movimentação é quem autenticou o envio; a identificação do caixa e do operador original offline deve fazer parte do desenho do PDV.
+O frontend de estoque foi acrescentado na expansão descrita abaixo. O programa do PDV, o banco local, o catálogo offline e a fila de sincronização continuam como próximas etapas, em projeto separado. O usuário registrado na movimentação é quem autenticou o envio; a identificação do caixa e do operador original offline deve fazer parte do desenho do PDV.
 
-A próxima etapa prática é criar a tela de estoque usando esses endpoints. Depois, construir a persistência local e a fila do PDV: guardar a operação e seu UUID antes de enviar, manter pendências em falhas e confirmar somente após resposta de sucesso. Não gerar um novo UUID a cada tentativa.
+A tela de estoque já usa esses endpoints. Na futura implementação do PDV separado, construir a persistência local e a fila: guardar a operação e seu UUID antes de enviar, manter pendências em falhas e confirmar somente após resposta de sucesso. Não gerar um novo UUID a cada tentativa.
 
 ## Validação
 
@@ -111,3 +111,20 @@ Validação concluída com PostgreSQL real e perfil `test`:
 Comandos utilizados: `./mvnw -q test` e, após ampliar a cobertura, `./mvnw -q -Dtest=EstoqueIntegracaoTests test`. O PostgreSQL exclusivo de testes foi iniciado com `docker compose --profile test up -d --wait postgres-test`. As primeiras tentativas falharam por restrições de rede do sandbox; as execuções autorizadas concluíram com sucesso.
 
 Os testes verificam o lado do ERP. Não houve teste de um PDV real ou do frontend de estoque, que ainda não existem.
+
+## Expansão da gestão web
+
+A interface agora consulta saldos, registra movimentações manuais, exibe o histórico e recupera envios pendentes do navegador. A área de estoque inclui preços e mínimos, enquanto o dashboard apresenta indicadores reais. Produtos inativos continuam disponíveis na consulta de estoque.
+
+Endpoints acrescentados:
+
+- `GET /lojas/{lojaId}/gestao/produtos`: lista paginada com busca, situação e filtro de saldo; inclui produtos sem saldo registrado.
+- `GET /lojas/{lojaId}/gestao/produtos/{produtoId}`: dados de gestão do produto, inclusive inativo.
+- `PUT /lojas/{lojaId}/gestao/produtos/{produtoId}/parametros`: preço de venda, estoque mínimo e versão esperada. Versão inicial zero; conflito de edição retorna 409.
+- `GET /lojas/{lojaId}/gestao/resumo`: indicadores acumulados da loja.
+- `GET /lojas/{lojaId}/estoques/vendas`: vendas recebidas, paginadas, com filtro opcional `cancelada`.
+- `GET /lojas/{lojaId}/estoques/vendas/{vendaId}`: consulta de uma venda recebida.
+
+A paginação nova limita cada página a 100 registros. Todos esses endpoints exigem `ADMIN_CLIENTE` e vínculo ativo. O contrato está em [openapi-gestao.json](openapi-gestao.json).
+
+A migration V7 acrescenta parâmetros comerciais do produto; não modifica o histórico de estoque ou os conteúdos das vendas recebidas. O preço atual não é usado para atribuir valores às vendas antigas. Os testes e números da seção de validação anterior descrevem a entrega original, não a expansão posterior.

@@ -255,4 +255,64 @@ class AutorizacaoOrganizacionalTests {
                 .inscricaoEstadual("123").regimeTributario(RegimeTributario.SIMPLES_NACIONAL).cliente(c).build();
         em.persist(l); return l;
     }
+
+    @Test void administracaoListaInativosSemMudarConsultaOperacional() throws Exception {
+        cliente.setAtivo(false); loja.setAtivo(false); em.flush();
+        String base="/administracao/revendas/"+revenda.getId()+"/clientes";
+        mvc.perform(get(base).with(admin())).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get(base+"/"+cliente.getId()+"/lojas").with(admin())).andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(2));
+        mvc.perform(get("/revendas/"+revenda.getId()+"/clientes").with(admin())).andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test void administracaoEditaClienteELojaDaHierarquiaCorreta() throws Exception {
+        mvc.perform(put("/administracao"+clienteUrl(cliente)).with(admin()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"nome\":\"Cliente atualizado\",\"telefone\":\"123\"}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Cliente atualizado"));
+        mvc.perform(put("/administracao"+lojaUrl(loja)).with(admin()).contentType(MediaType.APPLICATION_JSON).content(LOJA_JSON))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Nova loja"));
+        mvc.perform(put("/administracao"+lojasUrl(cliente)+"/"+lojaOutroCliente.getId()).with(admin())
+            .contentType(MediaType.APPLICATION_JSON).content(LOJA_JSON)).andExpect(status().isNotFound());
+    }
+
+    @Test void administracaoRejeitaRevendaAlheiaEPerfilCliente() throws Exception {
+        mvc.perform(get("/administracao/revendas/"+outraRevenda.getId()+"/clientes").with(admin())).andExpect(status().isForbidden());
+        mvc.perform(get("/administracao/revendas/"+revenda.getId()+"/clientes").with(clienteAuth())).andExpect(status().isForbidden());
+        mvc.perform(put("/administracao"+clienteUrl(clienteOutraRevenda)).with(admin()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"nome\":\"Invasão\"}")).andExpect(status().isForbidden());
+    }
+
+    @Test void revogarVinculoImpedeAcessoEReativarRestaura() throws Exception {
+        String base="/administracao"+clienteUrl(cliente)+"/usuarios";
+        mvc.perform(get(base).with(admin())).andExpect(status().isOk()).andExpect(jsonPath("$.content[0].keycloakSub").value("admin-cliente"));
+        mvc.perform(patch(base+"/"+vinculoCliente.getId()+"/status").with(admin()).contentType(MediaType.APPLICATION_JSON).content("{\"ativo\":false}"))
+            .andExpect(status().isOk());
+        em.flush();
+        mvc.perform(get(lojaUrl(loja)).with(clienteAuth())).andExpect(status().isForbidden());
+        mvc.perform(patch(base+"/"+vinculoCliente.getId()+"/status").with(admin()).contentType(MediaType.APPLICATION_JSON).content("{\"ativo\":true}"))
+            .andExpect(status().isOk());
+        em.flush();
+        mvc.perform(get(lojaUrl(loja)).with(clienteAuth())).andExpect(status().isOk());
+        mvc.perform(patch("/administracao"+clienteUrl(outroCliente)+"/usuarios/"+vinculoCliente.getId()+"/status").with(admin())
+            .contentType(MediaType.APPLICATION_JSON).content("{\"ativo\":false}")).andExpect(status().isNotFound());
+    }
+
+    @Test void apenasOwnerAdministraRevendaEVinculos() throws Exception {
+        String base="/administracao/revendas/"+revenda.getId();
+        mvc.perform(patch(base+"/status").with(admin()).contentType(MediaType.APPLICATION_JSON).content("{\"ativo\":false}"))
+            .andExpect(status().isForbidden());
+        mvc.perform(patch(base+"/status").with(token("owner","OWNER")).contentType(MediaType.APPLICATION_JSON).content("{\"ativo\":false}"))
+            .andExpect(status().isOk());
+        em.flush();
+        mvc.perform(get(clienteUrl(cliente)).with(admin())).andExpect(status().isForbidden());
+        mvc.perform(patch(base+"/status").with(token("owner","OWNER")).contentType(MediaType.APPLICATION_JSON).content("{\"ativo\":true}"))
+            .andExpect(status().isOk());
+        mvc.perform(get(base+"/usuarios").with(token("owner","OWNER"))).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(patch(base+"/usuarios/"+vinculoRevenda.getId()+"/status").with(token("owner","OWNER"))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"ativo\":false}")).andExpect(status().isOk());
+        em.flush();
+        mvc.perform(get(clienteUrl(cliente)).with(admin())).andExpect(status().isForbidden());
+    }
+
 }

@@ -17,4 +17,5 @@ public interface UsuarioRevendaRepository extends JpaRepository<UsuarioRevenda, 
     Optional<UsuarioRevenda> findByUsuarioIdAndRevendaId(Long usuarioId, Long revendaId);
 
     List<UsuarioRevenda> findAllByUsuario_KeycloakSubAndUsuario_AtivoTrueAndAtivoTrueAndRevenda_AtivoTrue(String keycloakSub);
+    org.springframework.data.domain.Page<UsuarioRevenda> findAllByRevenda_Id(Long id, org.springframework.data.domain.Pageable pageable);
 }

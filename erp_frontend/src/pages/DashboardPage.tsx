@@ -1,3 +1,4 @@
+import { IndicadoresLoja } from '../components/IndicadoresLoja'
 import { Alert, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material'
 import { Link } from 'react-router'
 import keycloak from '../auth/keycloak'
@@ -31,6 +32,7 @@ export function DashboardPage() {
                     <>
                         <Typography variant="h6" component="h2" gutterBottom>Bem-vindo à {lojaAtual.nomeFantasia}!</Typography>
                         <Typography>Loja atual: {lojaAtual.nomeFantasia}</Typography>
+                        <IndicadoresLoja key={lojaAtual.id} lojaId={lojaAtual.id} />
                     </>
                 ) : possuiMultiplasLojas ? (
                     <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>

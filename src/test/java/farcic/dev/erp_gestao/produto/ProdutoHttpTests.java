@@ -493,4 +493,20 @@ class ProdutoHttpTests {
         em.persist(entity);
         return entity;
     }
+
+    @Test void substituicaoCompletaPermiteRemoverCamposOpcionais() throws Exception {
+        criar(loja, JSON).andExpect(status().isCreated());
+        em.flush();
+        Long id = produtos.findAll().stream().filter(p -> p.getLoja().getId().equals(loja.getId())).findFirst().orElseThrow().getId();
+        String corpo="{\"codigoInterno\":\"A\",\"descricao\":\"Atualizado\",\"unidade\":\"UN\",\"ncm\":\"12345678\",\"gtin\":null,\"cest\":null}";
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url(loja)+"/"+id)
+            .with(jwt().jwt(t -> t.subject(usuario.getKeycloakSub())).authorities(new SimpleGrantedAuthority("ROLE_ADMIN_CLIENTE")))
+            .contentType(MediaType.APPLICATION_JSON).content(corpo)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.descricao").value("Atualizado")).andExpect(jsonPath("$.gtin").doesNotExist()).andExpect(jsonPath("$.cest").doesNotExist());
+        em.flush(); em.clear();
+        assertThat(produtos.findById(id).orElseThrow().getGtin()).isNull();
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(url(outraLoja)+"/"+id)
+            .with(jwt().jwt(t -> t.subject(usuario.getKeycloakSub())).authorities(new SimpleGrantedAuthority("ROLE_ADMIN_CLIENTE")))
+            .contentType(MediaType.APPLICATION_JSON).content(corpo)).andExpect(status().isBadRequest());
+    }
 }

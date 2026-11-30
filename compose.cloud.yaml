@@ -1,0 +1,26 @@
+# PostgreSQL e Keycloak são serviços externos; use TLS no proxy de entrada.
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      ERP_DB_URL: ${ERP_DB_URL:?Defina ERP_DB_URL}
+      ERP_DB_USERNAME: ${ERP_DB_USERNAME:?Defina ERP_DB_USERNAME}
+      ERP_DB_PASSWORD: ${ERP_DB_PASSWORD:?Defina ERP_DB_PASSWORD}
+      ERP_ISSUER_URI: ${ERP_ISSUER_URI:?Defina ERP_ISSUER_URI}
+      ERP_JWT_AUDIENCE: ${ERP_JWT_AUDIENCE:-erp-api}
+    expose:
+      - "8082"
+  frontend:
+    build:
+      context: ./erp_frontend
+      args:
+        VITE_KEYCLOAK_URL: ${VITE_KEYCLOAK_URL:?Defina VITE_KEYCLOAK_URL}
+        VITE_KEYCLOAK_REALM: ${VITE_KEYCLOAK_REALM:-erp}
+        VITE_KEYCLOAK_CLIENT_ID: ${VITE_KEYCLOAK_CLIENT_ID:-erp-frontend}
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:${ERP_HTTP_PORT:-8080}:80"

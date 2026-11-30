@@ -72,4 +72,10 @@ public class ProdutoController {
         return alterarProdutoService.alterarProduto(lojaId, produtoId, jwt.getSubject(), produtoRequest);
     }
 
+
+    @PutMapping("/{produtoId}")
+    public ProdutoResponse substituir(@PathVariable Long lojaId, @PathVariable Long produtoId,
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProdutoRequest request) {
+        return alterarProdutoService.substituir(lojaId, produtoId, jwt.getSubject(), request);
+    }
 }

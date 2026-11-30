@@ -15,4 +15,5 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
 
     Optional<Cliente> findByIdAndRevendaId(Long clienteId, Long revendaId);
 
+    Page<Cliente> findAllByRevendaId(Long revendaId, Pageable pageable);
 }

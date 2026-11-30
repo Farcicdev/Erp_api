@@ -24,7 +24,10 @@ Cada loja funciona como um limite de dados para os produtos. O acesso é control
 - Cadastro e consulta de lojas vinculadas a clientes.
 - Vínculo de usuários a revendas e clientes.
 - Controle de acesso organizacional com Keycloak e Spring Security.
-- Cadastro de produtos por loja.
+- Cadastro e edição de produtos por loja, inclusive remoção de campos opcionais.
+- Gestão de preço de venda e estoque mínimo, com proteção contra edições concorrentes.
+- Dashboard com indicadores reais da loja.
+- Administração de revendas, clientes, lojas e vínculos pela interface.
 - Estoque por produto e loja, com entradas, saídas e histórico.
 - Recebimento de vendas e cancelamentos com proteção contra reenvios.
 - Listagem paginada de produtos.
@@ -81,6 +84,9 @@ Os principais domínios são:
 - `cliente`: empresas atendidas por uma revenda;
 - `loja`: estabelecimentos operacionais de um cliente;
 - `produto`: catálogo de produtos separado por loja;
+- `estoque`: saldos, movimentações e recebimento de vendas;
+- `gestao`: consultas agregadas, preços e estoque mínimo;
+- `administracao`: edição de organizações e gestão dos vínculos;
 - `user`: usuários e seus vínculos organizacionais;
 - `shared`: segurança, configuração e tratamento de exceções.
 
@@ -90,7 +96,7 @@ Os principais domínios são:
 
 - JDK 21;
 - Docker e Docker Compose;
-- Node.js 20 ou superior;
+- Node.js 22 ou superior;
 - npm.
 
 ### 1. Configurar variáveis de ambiente
@@ -178,8 +184,11 @@ Para validar o frontend:
 ```bash
 cd erp_frontend
 npm run lint
+npm test
 npm run build
 ```
+
+A CI executa os testes de backend e os testes de interface, lint e build do frontend. Os testes de interface cobrem recuperação de movimentação pendente, filtros, conflito de preço, troca de contexto e administração.
 
 Os testes do backend cobrem regras de negócio, endpoints HTTP, constraints de persistência, migrations, autorização organizacional e tratamento de exceções.
 
@@ -211,15 +220,69 @@ GET  /lojas/{lojaId}/produtos/{produtoId}
 
 As rotas protegidas exigem um token válido emitido pelo Keycloak.
 
-## Próximos passos
+## Gestão disponível na interface
 
-- Completar os fluxos administrativos de cliente e loja no frontend.
-- Adicionar a tela de edição de produtos (a API já permite editar; a tela já permite inativar e reativar).
-- Ampliar a documentação OpenAPI.
-- Adicionar testes automatizados para o frontend.
-- Criar a tela de estoque para os endpoints de saldo, movimentações e recebimento de vendas.
-- Definir a estratégia de sincronização do futuro PDV local.
-- Automatizar build e testes em CI/CD.
+- **ADMIN_CLIENTE:** produtos, estoque e preços, histórico de movimentações, consulta das vendas recebidas e dashboard da loja.
+- **ADMIN_REVENDA:** clientes, lojas e vínculos de usuários, com edição, consulta de inativos e reativação.
+- **OWNER:** cadastro, edição e situação de revendas, vínculo e revogação de administradores de revenda.
+
+As roles são as do client `erp-api` no Keycloak. Um OWNER não recebe automaticamente acesso operacional às lojas. A conta deve existir no Keycloak e possuir a role apropriada; a tela de vínculos usa o identificador `sub` e não cria senhas nem contas de login. Para uma loja inativa sob um cliente inativo, reative primeiro o cliente.
+
+O cadastro de produtos admite substituição completa via `PUT /lojas/{lojaId}/produtos/{produtoId}`. Campos opcionais `gtin` e `cest` podem ser removidos com `null`; o PATCH antigo mantém sua semântica de atualização parcial.
+
+Em **Estoque e preços**, consulte produtos inclusive sem movimentação, filtre ativos/inativos, saldo negativo, zerado e abaixo do mínimo. Cada produto permite entrada/saída com motivo, histórico, preço de venda e estoque mínimo. Preço ausente é diferente de preço zero. O saldo mínimo não bloqueia vendas ou saídas: serve para acompanhamento de reposição.
+
+As movimentações manuais guardam a identificação e o conteúdo no armazenamento local do navegador, separados por usuário, loja e produto, antes do envio. Em falhas, reabrir a mesma tela permite confirmar o envio com a mesma identificação. Não limpe os dados do navegador sem conferir o histórico de operações pendentes. Isso protege o formulário do ERP; não substitui a futura fila offline do PDV.
+
+Preços e mínimos usam versão otimista: uma edição desatualizada retorna 409. Recarregue a página, confira o valor atual e reaplique a alteração. A migration V7 acrescenta a tabela de parâmetros, com data e usuário da última alteração, sem alterar migrations anteriores.
+
+As vendas recebidas continuam representando o efeito no estoque. A interface é de consulta, com filtro de situação, busca por identificador e detalhes dos produtos. Não calcula faturamento usando o preço atual dos produtos. Cancelamentos vêm da integração; não há botão de cancelamento comercial ou operação de caixa no ERP.
+
+O [contrato OpenAPI dos novos endpoints](docs/openapi-gestao.json) pode ser importado em ferramentas de documentação/API. Ele cobre esta expansão, não substitui a documentação das rotas anteriores.
+
+## Publicação em nuvem
+
+O ERP é uma aplicação web na nuvem. O futuro PDV será um projeto local separado, consumindo a API; não faz parte deste repositório.
+
+Foram incluídos Dockerfiles da API e do frontend, proxy Nginx e `compose.cloud.yaml`. O Compose de nuvem pressupõe PostgreSQL e Keycloak externos e um proxy de entrada com HTTPS. A porta HTTP do frontend fica vinculada apenas a `127.0.0.1`; a API não publica porta no host.
+
+1. Copie `deploy/cloud.env.example` para `deploy/cloud.env` e configure os endereços e segredos reais. O arquivo `.env` de publicação é ignorado pelo Git.
+2. Configure o Keycloak para emitir tokens com audiência `erp-api`, além das roles desse client. Em produção a API valida emissor e audiência.
+3. Cadastre no client público `erp-frontend` as URLs de redirecionamento e origens do domínio HTTPS publicado; use Authorization Code com PKCE, sem segredo no frontend.
+4. Confira a configuração e construa os containers:
+
+```bash
+docker compose --env-file deploy/cloud.env -f compose.cloud.yaml config --quiet
+docker compose --env-file deploy/cloud.env -f compose.cloud.yaml build
+```
+
+5. Após configurar HTTPS, banco, backups e autenticação, inicie a versão revisada:
+
+```bash
+docker compose --env-file deploy/cloud.env -f compose.cloud.yaml up -d
+```
+
+A inicialização da API aplica migrations. Faça backup e valide a atualização em homologação antes de apontar para um banco de produção. As variáveis `VITE_*` são incorporadas na construção da imagem: alterar o endereço do Keycloak exige reconstruir o frontend. O exemplo de conexão PostgreSQL usa verificação TLS completa; ajuste a cadeia de confiança ao certificado do provedor.
+
+A configuração não provisiona uma conta de nuvem, domínio, certificado, banco gerenciado ou servidor de identidade. O Keycloak do `docker-compose.yaml` original continua destinado ao desenvolvimento (`start-dev`).
+
+## Validação da expansão de gestão
+
+- Backend: 126 testes aprovados, sem falhas ou erros, com PostgreSQL exclusivo de testes e migrations aplicadas nesse banco.
+- Frontend: 8 testes aprovados (Vitest e Testing Library), lint e build concluídos.
+- Dependências frontend: correções compatíveis aplicadas; a auditoria npm desta execução retornou zero vulnerabilidades conhecidas.
+- Configuração do Compose de nuvem validada; referências e parâmetros do contrato OpenAPI conferidos.
+
+Os testes de interface usam ambiente DOM simulado e API simulada; não substituem homologação com Keycloak e navegador reais. As imagens Docker de publicação não foram construídas nesta validação e nenhuma publicação em nuvem foi realizada.
+
+## Evoluções ainda fora desta entrega
+
+- Fornecedores, compras e contas a pagar/receber.
+- Modelo comercial completo de vendas, pagamentos e conciliação.
+- Emissão e integração fiscal.
+- PDV local, catálogo offline, terminais e fila de sincronização.
+- Autenticação específica para terminais do PDV e contrato comercial da integração.
+- Monitoramento operacional, restauração de backups testada e homologação da infraestrutura escolhida.
 
 ## Sobre o projeto
 

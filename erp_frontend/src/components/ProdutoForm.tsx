@@ -54,8 +54,6 @@ export function ProdutoForm({ produto }: { produto?: Produto }) {
             cest: campos.cest.trim() || null,
         }
         const falhas = validarProduto(dados)
-        if (produto?.gtin && dados.gtin === null) falhas.gtin = 'A remoção do código de barras ainda não está disponível. Mantenha ou substitua o valor.'
-        if (produto?.cest && dados.cest === null) falhas.cest = 'A remoção do CEST ainda não está disponível. Mantenha ou substitua o valor.'
         setErros(falhas)
         setErro('')
         if (Object.keys(falhas).length) return

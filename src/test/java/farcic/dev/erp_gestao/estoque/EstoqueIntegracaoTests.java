@@ -45,6 +45,7 @@ class EstoqueIntegracaoTests {
         produto = jdbc.queryForObject("INSERT INTO produtos(codigo_interno,descricao,unidade,ncm,loja_id) VALUES ('A','Teste','UN','12345678',?) RETURNING id", Long.class, loja);
     }
     @AfterEach void limpar() {
+        jdbc.update("DELETE FROM produto_parametro WHERE produto_id IN (SELECT id FROM produtos WHERE loja_id=?)", loja);
         jdbc.update("DELETE FROM venda_estoque_item WHERE venda_estoque_id IN (SELECT id FROM venda_estoque WHERE loja_id=?)", loja);
         jdbc.update("DELETE FROM venda_estoque WHERE loja_id=?", loja);
         jdbc.update("DELETE FROM movimentacao_estoque WHERE estoque_id IN (SELECT e.id FROM estoque e JOIN produtos p ON p.id=e.produto_id WHERE p.loja_id=?)", loja);
@@ -171,6 +172,90 @@ class EstoqueIntegracaoTests {
             """))
             .andExpect(status().isOk()).andExpect(jsonPath("$.canceladoEm").isNotEmpty());
         assertThat(estoque.saldo(loja,produto,sub).saldo()).isEqualByComparingTo("0");
+    }
+
+
+    private org.springframework.test.web.servlet.request.RequestPostProcessor authGestao() {
+        return jwt().jwt(j -> j.subject(sub)).authorities(new SimpleGrantedAuthority("ROLE_ADMIN_CLIENTE"));
+    }
+    private String gestaoUrl() { return "/lojas/"+loja+"/gestao"; }
+    private String parametrosUrl() { return gestaoUrl()+"/produtos/"+produto+"/parametros"; }
+
+    @Test void gestaoIncluiProdutoSemSaldoEFiltraBuscaLiteral() throws Exception {
+        mvc.perform(get(gestaoUrl()+"/produtos?saldo=ZERADO").with(authGestao()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+            .andExpect(jsonPath("$.content[0].saldo").value(0)).andExpect(jsonPath("$.content[0].versao").value(0));
+        mvc.perform(get(gestaoUrl()+"/produtos").param("busca", "%").with(authGestao()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(gestaoUrl()+"/produtos?busca=teste").with(authGestao()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+    }
+
+    @Test void parametrosPersistemPrecisaoERejeitamEdicaoDesatualizada() throws Exception {
+        mvc.perform(put(parametrosUrl()).with(authGestao()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"precoVenda\":12.34,\"estoqueMinimo\":1.125,\"versao\":0}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.precoVenda").value(12.34))
+            .andExpect(jsonPath("$.estoqueMinimo").value(1.125)).andExpect(jsonPath("$.versao").value(1));
+        mvc.perform(put(parametrosUrl()).with(authGestao()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"precoVenda\":99,\"estoqueMinimo\":0,\"versao\":0}"))
+            .andExpect(status().isConflict());
+        mvc.perform(get(gestaoUrl()+"/produtos/"+produto).with(authGestao()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.precoVenda").value(12.34));
+        mvc.perform(get(gestaoUrl()+"/produtos?saldo=BAIXO").with(authGestao()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(put(parametrosUrl()).with(authGestao()).contentType(MediaType.APPLICATION_JSON)
+            .content("{\"precoVenda\":null,\"estoqueMinimo\":0,\"versao\":1}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.precoVenda").doesNotExist());
+    }
+
+    @Test void gestaoValidaQuantidadesPaginacaoEFiltros() throws Exception {
+        for (String query : List.of("size=101", "page=-1", "saldo=INVALIDO"))
+            mvc.perform(get(gestaoUrl()+"/produtos?"+query).with(authGestao())).andExpect(status().isBadRequest());
+        for (String body : List.of("{}", "{\"precoVenda\":-1,\"estoqueMinimo\":0,\"versao\":0}",
+            "{\"precoVenda\":1.234,\"estoqueMinimo\":0,\"versao\":0}", "{\"estoqueMinimo\":-1,\"versao\":0}"))
+            mvc.perform(put(parametrosUrl()).with(authGestao()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test void gestaoBloqueiaUsuarioSemVinculoERoleIncorreta() throws Exception {
+        for (String path : List.of("/produtos", "/resumo", "/produtos/"+produto)) {
+            mvc.perform(get(gestaoUrl()+path)).andExpect(status().isUnauthorized());
+            mvc.perform(get(gestaoUrl()+path).with(jwt().jwt(j -> j.subject("outro")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN_CLIENTE"))))
+                .andExpect(status().isForbidden());
+            mvc.perform(get(gestaoUrl()+path).with(jwt().jwt(j -> j.subject(sub)).authorities(new SimpleGrantedAuthority("ROLE_OWNER"))))
+                .andExpect(status().isForbidden());
+        }
+        mvc.perform(put(parametrosUrl()).with(jwt().jwt(j -> j.subject("outro")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN_CLIENTE")))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"precoVenda\":1,\"estoqueMinimo\":0,\"versao\":0}"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test void resumoEVendasConsultamSomenteALojaAutorizada() throws Exception {
+        var r=venda(UUID.randomUUID(),"2"); vendas.receber(loja,sub,r);
+        mvc.perform(get(gestaoUrl()+"/resumo").with(authGestao())).andExpect(status().isOk())
+            .andExpect(jsonPath("$.produtosAtivos").value(1)).andExpect(jsonPath("$.estoquesNegativos").value(1))
+            .andExpect(jsonPath("$.produtosSemPreco").value(1)).andExpect(jsonPath("$.vendasRecebidas").value(1));
+        String url="/lojas/"+loja+"/estoques/vendas";
+        mvc.perform(get(url).with(authGestao())).andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.content[0].itens[0].produtoId").value(produto));
+        mvc.perform(get(url+"/"+r.vendaId()).with(authGestao())).andExpect(status().isOk());
+        vendas.cancelar(loja,r.vendaId(),sub,new CancelamentoEstoqueRequest(data.plusSeconds(5),"Teste"));
+        mvc.perform(get(url+"?cancelada=false").with(authGestao())).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(url+"?cancelada=true").with(authGestao())).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get(url).with(jwt().jwt(j -> j.subject("outro")).authorities(new SimpleGrantedAuthority("ROLE_ADMIN_CLIENTE"))))
+            .andExpect(status().isForbidden());
+        mvc.perform(get(url+"/"+UUID.randomUUID()).with(authGestao())).andExpect(status().isNotFound());
+    }
+
+    @Test void parametrosConcorrentesNaoSobrescrevem() throws Exception {
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            CountDownLatch inicio = new CountDownLatch(1);
+            Callable<Integer> tarefa = () -> { inicio.await(); return mvc.perform(put(parametrosUrl()).with(authGestao())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"precoVenda\":10,\"estoqueMinimo\":2,\"versao\":0}"))
+                .andReturn().getResponse().getStatus(); };
+            var a=pool.submit(tarefa); var b=pool.submit(tarefa); inicio.countDown();
+            assertThat(List.of(a.get(15,TimeUnit.SECONDS),b.get(15,TimeUnit.SECONDS))).containsExactlyInAnyOrder(200,409);
+        }
     }
 
 }

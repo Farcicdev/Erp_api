@@ -151,6 +151,7 @@ export function ProdutosPage() {
                                             <TableCell>{produto.cest ?? '—'}</TableCell>
                                             <TableCell><Chip size="small" label={produto.ativo ? 'Ativo' : 'Inativo'} color={produto.ativo ? 'success' : 'default'} /></TableCell>
                                             <TableCell>
+                                                <Button component={Link} to={`/estoque/${produto.id}`}>Estoque / preço</Button>
                                                 <Button component={Link} to={`/produtos/${produto.id}/editar`}
                                                     disabled={alterando || !produto.ativo}
                                                     title={!produto.ativo ? 'Reative o produto antes de editar.' : undefined}>Editar</Button>
